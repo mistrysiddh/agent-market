@@ -1,0 +1,1 @@
+Release build, announcement banner with a close button and timer, Apache-2.0 license.

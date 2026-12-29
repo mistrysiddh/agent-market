@@ -1,0 +1,14 @@
+Skills.md is a community app for sharing what makes AI agents useful.
+
+Browse and publish Skills.md files, prompts and MCP servers. Like, comment and save the ones you want to keep, sort by New, Top or Trending, and climb the leaderboard as your posts get liked.
+
+<b>Features</b>
+<ul>
+<li>Three shared lists: Skills.md, Prompts and MCP Server, with search</li>
+<li>Likes, comments and saved posts</li>
+<li>Points, levels, age badges and a leaderboard</li>
+<li>Sign in with GitHub or Google</li>
+<li>Pixel-art look with light and dark modes</li>
+</ul>
+
+This app needs an internet connection. Posts and accounts are stored online.
