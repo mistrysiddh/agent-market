@@ -11,13 +11,24 @@ Black-and-white, pixel-art look (Pixelify Sans). Built with Kotlin, Jetpack Comp
 
 ## Download
 
-Get the latest APK from the **[Releases page](https://github.com/mistrysiddh/agent-market/releases/latest)**.
+**Option 1: direct APK.** Get the latest from the **[Releases page](https://github.com/mistrysiddh/agent-market/releases/latest)**.
 
-1. Download `Skills.md-v1.0.0.apk` on your Android phone (Android 7.0 or newer).
+1. Download `Skills.md-v1.0.1.apk` on your Android phone (Android 7.0 or newer).
 2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
 3. Tap **Install**, then open **Skills.md** and sign in with Google or GitHub.
 
-The release page lists a SHA-256 checksum, so you can check the file wasn't changed.
+**Option 2: F-Droid, with automatic updates.** Add this repository in the F-Droid app
+(Settings, Repositories, **+**), or open the link on your phone:
+
+```
+https://mistrysiddh.github.io/agent-market/repo?fingerprint=E77DBACE4B997B25540B84D084C835C195EFBDCE6C361F13F416D1A9CFF9FFA4
+```
+
+Then search for **Skills.md** and install. F-Droid will offer updates when a new version is published.
+This is a personal repository, not the main F-Droid catalogue: the app uses Firebase,
+which the main F-Droid repository does not accept.
+
+Each release lists a SHA-256 checksum so you can check the file wasn't changed.
 
 ## Features
 
@@ -75,6 +86,9 @@ You need your own Firebase project, because the real `google-services.json` is n
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+For a non-debuggable release APK, signed with your key, run `tools/release.sh`
+(set `KEYSTORE`, `KS_PASS` and `KS_ALIAS` for your own key; it defaults to the debug key).
+
 Built and tested with JDK 25, Android Gradle Plugin 9.5, compileSdk 37 and minSdk 24.
 
 > **Keep your signing key safe.** An app update must be signed with the same key as the installed one,
@@ -87,6 +101,10 @@ Built and tested with JDK 25, Android Gradle Plugin 9.5, compileSdk 37 and minSd
 - **The leaderboard** reads up to 500 posts per list. A much bigger community would need a server-side score.
 - **Export** shares all posts as one JSON text through Android's share sheet, which suits a few thousand posts.
 - Announcement end times use the owner's phone clock.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Mistry Siddh.
 
 ## Credits
 
