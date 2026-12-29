@@ -1,0 +1,21 @@
+# Build output and caches
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Local machine and secrets
+local.properties
+app/google-services.json
+*.keystore
+*.jks
+
+# Personal working notes
+AGENTS.md
+CHAT.md
+
+# IDE
+.idea/
+*.iml
+.DS_Store
