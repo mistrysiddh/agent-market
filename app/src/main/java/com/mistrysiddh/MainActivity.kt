@@ -2,6 +2,7 @@ package com.mistrysiddh
 
 import androidx.activity.SystemBarStyle
 import android.graphics.Color.TRANSPARENT
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,10 +20,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Session.handleCallback(intent.data)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Poll.foreground = true
+        Poll.refresh()
+    }
+
+    override fun onStop() {
+        Poll.foreground = false
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.load(this)
+        Session.load(this)
         Config.start()
+        // The browser returns here after a login. On a cold start the address is in this intent.
+        if (savedInstanceState == null) Session.handleCallback(intent?.data)
         setContent {
             // Light bars need dark icons and the other way round.
             val dark = Prefs.dark

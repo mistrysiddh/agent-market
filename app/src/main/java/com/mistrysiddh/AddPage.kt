@@ -23,7 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-// The same limits are enforced by firestore.rules.
+// The same limits are enforced by the database (supabase/schema.sql).
 private const val TITLE_LIMIT = 80
 private const val DESCRIPTION_LIMIT = 4000
 

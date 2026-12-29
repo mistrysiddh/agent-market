@@ -223,7 +223,7 @@ fun noOutline() = OutlinedTextFieldDefaults.colors(
 
 /** Bookmarks the card on the Account page. */
 @Composable
-private fun SaveButton(section: Section, skill: Skill, user: com.google.firebase.auth.FirebaseUser, activity: android.app.Activity?) {
+private fun SaveButton(section: Section, skill: Skill, user: User, activity: android.app.Activity?) {
     val saved = liveSaved(user.uid).items.orEmpty().any { it.section == section && it.skill.id == skill.id }
     TextButton(onClick = { setSaved(user, section, skill, !saved, activity) }, shape = MaterialTheme.shapes.small) {
         PixelIcon(if (saved) PixelIcons.bookmarkFull else PixelIcons.bookmark, MaterialTheme.colorScheme.onSurface, if (saved) "Unsave" else "Save")
@@ -236,6 +236,6 @@ fun byLine(skill: Skill): String = buildString {
     if (skill.pinned) append("[PINNED] ")
     if (skill.hidden) append("[HIDDEN] ")
     append("by ${skill.author}")
-    if (skill.authorId == OWNER_UID) append(" [OWNER]") else if (skill.authorId in Config.verified) append(" [VERIFIED]")
+    if (skill.authorId.isNotBlank() && skill.authorId == Config.ownerId) append(" [OWNER]") else if (skill.authorId in Config.verified) append(" [VERIFIED]")
     if (skill.edited) append(" (edited by owner)")
 }

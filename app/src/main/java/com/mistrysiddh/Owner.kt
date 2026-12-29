@@ -25,10 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentSnapshot
 import kotlinx.coroutines.delay
-import java.util.Date
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,18 +34,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.firestore
 import org.json.JSONArray
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-// ---- Settings everybody reads: the announcement banner and the verified list
+// ---- Settings everybody reads: the announcement banner, the verified list and who the owner is
 
-/** Live app-wide settings. [start] attaches the listeners once, for the life of the app. */
+/** Live app-wide settings. [start] begins fetching them once, for the life of the app. */
 object Config {
+    /** The account that moderates. It is set in the database, never in the app. */
+    var ownerId by mutableStateOf("")
+
     var announcement by mutableStateOf("")
 
     /** When the announcement ends, in milliseconds. 0 means it stays until cleared. */
@@ -61,99 +57,98 @@ object Config {
     var verified by mutableStateOf(emptyMap<String, String>())
     private var started = false
 
+    private suspend fun fetch() {
+        ownerId = rows("owner?select=id").firstOrNull()?.optString("id").orEmpty()
+        val note = rows("announcement?id=eq.1").firstOrNull()
+        announcement = note?.optString("text").orEmpty()
+        announcementExpires = if (note == null || note.isNull("expires_at")) 0L else parseTime(note.optString("expires_at"))
+        announcementId = note?.let { parseTime(it.optString("updated_at")) } ?: 0L
+        verified = rows("verified?select=user_id,name").associate { it.getString("user_id") to it.optString("name") }
+    }
+
     fun start() {
         if (started) return
         started = true
-        val db = Firebase.firestore
-        db.collection("config").document("announcement").addSnapshotListener { snapshot, _ ->
-            announcement = snapshot?.getString("text").orEmpty()
-            announcementExpires = snapshot?.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
-            announcementId = snapshot?.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0L
-        }
-        db.collection("verified").addSnapshotListener { snapshot, _ ->
-            if (snapshot != null) verified = snapshot.documents.associate { it.id to it.getString("name").orEmpty() }
+        appScope.launch {
+            while (true) {
+                val seen = Poll.version
+                if (Poll.foreground) runCatching { fetch() }
+                val until = System.currentTimeMillis() + 15_000
+                while (System.currentTimeMillis() < until && Poll.version == seen) delay(500)
+            }
         }
     }
 }
 
-// ---- Owner writes. firestore.rules lets only the owner do each of these.
+// ---- Owner writes. The database lets only the owner do each of these.
 
-fun setFlag(section: Section, id: String, field: String, value: Boolean, activity: Activity?) {
-    ref(section).document(id).update(field, value).toastFailure(activity)
+fun setFlag(section: Section, id: String, field: String, value: Boolean, activity: Activity?) = write(activity) {
+    api("POST", "/rest/v1/rpc/set_post_flag", JSONObject().put("p_id", id).put("p_field", field).put("p_value", value).toString())
 }
 
-fun ownerEdit(section: Section, id: String, title: String, description: String, activity: Activity?, onDone: () -> Unit) {
-    ref(section).document(id).update(mapOf("title" to title, "description" to description, "edited" to true))
-        .addOnSuccessListener { onDone() }.toastFailure(activity)
-}
+fun ownerEdit(section: Section, id: String, title: String, description: String, activity: Activity?, onDone: () -> Unit) =
+    write(activity, done = onDone) {
+        api("POST", "/rest/v1/rpc/owner_edit_post", JSONObject().put("p_id", id).put("p_title", title).put("p_description", description).toString())
+    }
 
-private fun say(activity: Activity?, message: String) {
-    activity?.let { Toast.makeText(it, message, Toast.LENGTH_SHORT).show() }
-}
+private fun say(activity: Activity?, message: String) = Session.say(message)
 
 /** Publishes the banner. [lastsMillis] of 0 keeps it up until cleared; otherwise it ends by itself after that long. */
-fun setAnnouncement(text: String, lastsMillis: Long, activity: Activity?) {
-    val fields = mutableMapOf<String, Any>("text" to text, "updatedAt" to FieldValue.serverTimestamp())
-    if (text.isNotBlank() && lastsMillis > 0) fields["expiresAt"] = Timestamp(Date(System.currentTimeMillis() + lastsMillis))
-    Firebase.firestore.collection("config").document("announcement")
-        .set(fields)
-        .addOnSuccessListener { say(activity, if (text.isBlank()) "Announcement cleared" else "Announcement published") }
-        .toastFailure(activity)
+fun setAnnouncement(text: String, lastsMillis: Long, activity: Activity?) = write(activity, done = {
+    say(activity, if (text.isBlank()) "Announcement cleared" else "Announcement published")
+}) {
+    val ends = if (text.isNotBlank() && lastsMillis > 0) isoTime(System.currentTimeMillis() + lastsMillis) else JSONObject.NULL
+    api("POST", "/rest/v1/rpc/set_announcement", JSONObject().put("p_text", text).put("p_expires", ends).toString())
 }
 
-fun setVerified(uid: String, name: String, on: Boolean, activity: Activity?) {
-    val doc = Firebase.firestore.collection("verified").document(uid)
-    (if (on) doc.set(mapOf("name" to name)) else doc.delete())
-        .addOnSuccessListener { say(activity, if (on) "$name is verified" else "$name is no longer verified") }
-        .toastFailure(activity)
+fun setVerified(uid: String, name: String, on: Boolean, activity: Activity?) = write(activity, done = {
+    say(activity, if (on) "$name is verified" else "$name is no longer verified")
+}) {
+    if (on) {
+        api("POST", "/rest/v1/verified", JSONObject().put("user_id", uid).put("name", name).toString(), prefer = "resolution=merge-duplicates")
+    } else {
+        api("DELETE", "/rest/v1/verified?user_id=eq.$uid")
+    }
 }
 
 data class Blocked(val uid: String, val name: String)
 
-fun blockUser(uid: String, name: String, activity: Activity?) {
-    Firebase.firestore.collection("blocked").document(uid)
-        .set(mapOf("name" to name, "createdAt" to FieldValue.serverTimestamp()))
-        .addOnSuccessListener { say(activity, "$name is blocked") }
-        .toastFailure(activity)
+fun blockUser(uid: String, name: String, activity: Activity?) = write(activity, done = { say(activity, "$name is blocked") }) {
+    api("POST", "/rest/v1/blocked", JSONObject().put("user_id", uid).put("name", name).toString(), prefer = "resolution=merge-duplicates")
 }
 
-fun unblockUser(uid: String, activity: Activity?) {
-    Firebase.firestore.collection("blocked").document(uid).delete().toastFailure(activity)
+fun unblockUser(uid: String, activity: Activity?) = write(activity) {
+    api("DELETE", "/rest/v1/blocked?user_id=eq.$uid")
 }
 
 @Composable
-fun liveBlocked(): Live<Blocked> = live("blocked", { Firebase.firestore.collection("blocked").orderBy("createdAt", Query.Direction.DESCENDING) }) {
-    Blocked(it.id, it.getString("name").orEmpty())
+fun liveBlocked(): Live<Blocked> = live("blocked") {
+    rows("blocked?order=created_at.desc").map { Blocked(it.getString("user_id"), it.optString("name")) }
 }
 
 data class Report(val id: String, val section: Section, val postId: String, val title: String, val reason: String)
 
-fun reportPost(section: Section, skill: Skill, user: FirebaseUser, reason: String, activity: Activity?) {
-    Firebase.firestore.collection("reports").add(
-        mapOf(
-            "section" to section.path,
-            "postId" to skill.id,
-            "title" to skill.title,
-            "reporterId" to user.uid,
-            "reason" to reason,
-            "createdAt" to FieldValue.serverTimestamp(),
-        ),
-    ).addOnSuccessListener { say(activity, "Reported. Thank you.") }.toastFailure(activity)
-}
+fun reportPost(section: Section, skill: Skill, user: User, reason: String, activity: Activity?) =
+    write(activity, done = { say(activity, "Reported. Thank you.") }) {
+        val body = JSONObject().put("section", section.path).put("post_id", skill.id).put("title", skill.title).put("reason", reason)
+        api("POST", "/rest/v1/reports", body.toString())
+    }
 
-fun dismissReport(id: String, activity: Activity?) {
-    Firebase.firestore.collection("reports").document(id).delete().toastFailure(activity)
+fun dismissReport(id: String, activity: Activity?) = write(activity) {
+    api("DELETE", "/rest/v1/reports?id=eq.$id")
 }
 
 @Composable
-fun liveReports(): Live<Report> = live("reports", { Firebase.firestore.collection("reports").orderBy("createdAt", Query.Direction.DESCENDING) }) {
-    Report(
-        it.id,
-        Section.entries.firstOrNull { s -> s.path == it.getString("section") } ?: Section.Skills,
-        it.getString("postId").orEmpty(),
-        it.getString("title").orEmpty(),
-        it.getString("reason").orEmpty(),
-    )
+fun liveReports(): Live<Report> = live("reports") {
+    rows("reports?order=created_at.desc").map {
+        Report(
+            it.getString("id"),
+            Section.entries.firstOrNull { s -> s.path == it.optString("section") } ?: Section.Skills,
+            it.optString("post_id"),
+            it.optString("title"),
+            it.optString("reason"),
+        )
+    }
 }
 
 /** Every post as JSON text, for a backup. */
@@ -243,7 +238,7 @@ fun StaffPicks(picks: List<Skill>, onOpen: (Skill) -> Unit) {
 
 /** Lets any signed-in user flag a post for the owner. */
 @Composable
-fun ReportButton(section: Section, skill: Skill, user: FirebaseUser, activity: Activity?) {
+fun ReportButton(section: Section, skill: Skill, user: User, activity: Activity?) {
     var open by rememberSaveable { mutableStateOf(false) }
     var reason by rememberSaveable { mutableStateOf("") }
     TextButton(onClick = { open = true }, shape = MaterialTheme.shapes.small) { Text("Report") }
@@ -285,7 +280,7 @@ fun OwnerTools(section: Section, skill: Skill, activity: Activity?, onClose: () 
     var editing by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable(skill.id) { mutableStateOf(skill.title) }
     var description by rememberSaveable(skill.id) { mutableStateOf(skill.description) }
-    val author = skill.authorId.isNotBlank() && skill.authorId != OWNER_UID
+    val author = skill.authorId.isNotBlank() && skill.authorId != Config.ownerId
     val verified = skill.authorId in Config.verified
 
     Column(Modifier.padding(top = 8.dp)) {

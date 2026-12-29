@@ -7,7 +7,7 @@ Browse and publish Skills.md files, prompts and MCP servers. Like, comment and s
 <li>Three shared lists: Skills.md, Prompts and MCP Server, with search</li>
 <li>Likes, comments and saved posts</li>
 <li>Points, levels, age badges and a leaderboard</li>
-<li>Sign in with GitHub or Google</li>
+<li>Sign in with GitHub</li>
 <li>Pixel-art look with light and dark modes</li>
 </ul>
 

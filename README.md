@@ -7,15 +7,15 @@
 <p align="center">An Android community app for sharing what makes AI agents useful:<br>
 <b>Skills.md files</b>, <b>prompts</b> and <b>MCP servers</b>.</p>
 
-Black-and-white, pixel-art look (Pixelify Sans). Built with Kotlin, Jetpack Compose and Firebase.
+Black-and-white, pixel-art look (Pixelify Sans). Built with Kotlin, Jetpack Compose and [Supabase](https://supabase.com) (open source). No Google or Firebase libraries.
 
 ## Download
 
 **Option 1: direct APK.** Get the latest from the **[Releases page](https://github.com/mistrysiddh/agent-market/releases/latest)**.
 
-1. Download `Skills.md-v1.0.1.apk` on your Android phone (Android 7.0 or newer).
+1. Download `Skills.md-v1.1.0.apk` on your Android phone (Android 7.0 or newer).
 2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
-3. Tap **Install**, then open **Skills.md** and sign in with Google or GitHub.
+3. Tap **Install**, then open **Skills.md** and sign in with GitHub.
 
 **Option 2: F-Droid, with automatic updates.** Add this repository in the F-Droid app
 (Settings, Repositories, **+**), or open the link on your phone:
@@ -25,8 +25,7 @@ https://mistrysiddh.github.io/agent-market/repo?fingerprint=E77DBACE4B997B25540B
 ```
 
 Then search for **Skills.md** and install. F-Droid will offer updates when a new version is published.
-This is a personal repository, not the main F-Droid catalogue: the app uses Firebase,
-which the main F-Droid repository does not accept.
+The app is also submitted to the main F-Droid catalogue; until it is accepted, use this repository.
 
 Each release lists a SHA-256 checksum so you can check the file wasn't changed.
 
@@ -38,17 +37,17 @@ Each release lists a SHA-256 checksum so you can check the file wasn't changed.
 - Sort by **New**, **Top** or **Trending** (likes spread over the post's age)
 
 **Accounts**
-- Sign in with **Google** or **GitHub**, and link both to one account
+- Sign in with **GitHub** (the browser opens GitHub, then returns to the app)
 - My posts, Saved, Replies, Edit profile (name and bio), Stats, Linked accounts
-- Light and dark mode, sign out, delete account
+- Light and dark mode, sign out, delete account (removes your posts and sign-in from the server)
 - An About page, open to signed-out users too
 
 **Ranking**
 - 10 points per post and 2 per like. Levels: Newcomer, Contributor, Builder, Expert, Legend
 - Account age tiers (Fresh, Regular, Veteran, Elder) and badges, counted from first sign-in
-- A top-50 leaderboard, worked out on the phone from the public posts
+- A top-50 leaderboard, worked out by the database from the public posts
 
-**Owner tools** (one account, enforced by the Firestore rules, not just hidden in the UI)
+**Owner tools** (one account, enforced by the database's row level security, not just hidden in the UI)
 - Pin, feature (a "Staff picks" strip), hide, edit and delete any post, and delete any comment
 - Report queue, block users, verified badge
 - Announcement banner with a timer, which users can close
@@ -59,27 +58,30 @@ Each release lists a SHA-256 checksum so you can check the file wasn't changed.
 | Part | What it does |
 |---|---|
 | `app/src/main/java/com/mistrysiddh/` | The whole app, in Compose |
-| `Backend.kt` | Firestore reads and writes, auth state, leaderboard |
+| `Supa.kt` | A small Supabase client over plain HTTPS: login (GitHub, PKCE), session, requests |
+| `Backend.kt` | Reads and writes for posts, likes, comments, profile, saved items, leaderboard |
 | `Owner.kt` | Owner-only actions and the owner panel sections |
 | `Ranking.kt` | Points, levels, age tiers, badges, trending score |
-| `firestore.rules` | The real security: what each user may read and write |
+| `supabase/schema.sql` | The database and its security rules: what each user may read and write |
 
-Posts live in the `skills`, `prompts` and `mcp` collections, each with `likes/{uid}` and `comments`.
-A post's `likeCount` can only move by exactly one, in the same batched write as that person's own like, so scores can't be faked.
+All three lists live in one `posts` table (`section` is `skills`, `prompts` or `mcp`), with `likes` and `comments` tables.
+Likes are counted by a database trigger, so scores can't be faked. Hidden posts, blocked users and the
+owner's powers are enforced by row level security in `supabase/schema.sql`. The app only holds the project's
+public key, which can do nothing the rules don't allow.
 
 ## Build it yourself
 
-You need your own Firebase project, because the real `google-services.json` is not in this repo.
+You need your own free Supabase project.
 
-1. **Create a Firebase project** and add an Android app with the package name `com.mistrysiddh`.
-   Add your debug key's SHA-1 to it: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
-2. **Enable** Authentication (Google and GitHub providers) and Firestore.
-3. Download `google-services.json` into `app/`. A placeholder is in `app/google-services.json.example`.
-4. **Publish `firestore.rules`** in the Firebase console, under Firestore, then Rules.
-5. **Set the owner.** Put your own Firebase user id in two places, then sign in once to find it in the Authentication tab:
-   - `OWNER_UID` in `app/src/main/java/com/mistrysiddh/Backend.kt`
-   - the `isOwner()` function and the `blocked` rule in `firestore.rules`
-6. Build and install:
+1. **Create a Supabase project.** In the SQL editor, run `supabase/schema.sql`.
+2. **Set up GitHub login.** Create a GitHub OAuth app whose callback is `https://<your-project>.supabase.co/auth/v1/callback`,
+   then enable GitHub under Authentication, Providers, and paste its client id and secret.
+   Under Authentication, URL Configuration, add `com.mistrysiddh://login-callback` to the redirect list.
+3. **Put your project in the app.** Set `URL` and `KEY` (the publishable key) in
+   `app/src/main/java/com/mistrysiddh/SupabaseConfig.kt`.
+4. **Pick the owner.** Sign in once, find your user id under Authentication, Users, and run
+   `insert into public.owner (id) values ('<your user id>');`
+5. Build and install:
 
 ```bash
 ./gradlew assembleDebug
@@ -91,16 +93,16 @@ For a non-debuggable release APK, signed with your key, run `tools/release.sh`
 
 Built and tested with JDK 25, Android Gradle Plugin 9.5, compileSdk 37 and minSdk 24.
 
-> **Keep your signing key safe.** An app update must be signed with the same key as the installed one,
-> and Google sign-in only works for fingerprints registered in Firebase. If you lose the key, you must
-> uninstall the app, register a new fingerprint and download a fresh `google-services.json`.
+> **Keep your signing key safe.** An app update must be signed with the same key as the installed one.
+> If you lose the key, people must uninstall the app and install again.
 
 ## Notes and limits
 
-- **Hidden posts** are filtered in the app, not by the rules. Someone calling the database directly could still read them.
-- **The leaderboard** reads up to 500 posts per list. A much bigger community would need a server-side score.
+- **Login:** GitHub only for now. Google sign-in needs Google's libraries, which F-Droid does not accept.
+- **Live updates** arrive by polling every few seconds while the app is open, not by a push connection.
 - **Export** shares all posts as one JSON text through Android's share sheet, which suits a few thousand posts.
 - Announcement end times use the owner's phone clock.
+- The data is stored on Supabase's servers, so the app needs an internet connection.
 
 ## License
 

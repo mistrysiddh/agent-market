@@ -7,7 +7,6 @@ build/
 
 # Local machine and secrets
 local.properties
-app/google-services.json
 *.keystore
 *.jks
 
@@ -19,3 +18,6 @@ CHAT.md
 .idea/
 *.iml
 .DS_Store
+
+# Leftover Firebase config, no longer used
+app/google-services.json

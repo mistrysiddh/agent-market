@@ -1,7 +1,5 @@
 package com.mistrysiddh
 
-import com.google.firebase.auth.FirebaseUser
-
 /** A level is reached at [from] points. */
 data class Level(val name: String, val from: Int)
 
@@ -13,7 +11,7 @@ val Levels = listOf(
     Level("Legend", 400),
 )
 
-/** A post is worth 10 points and each like on it 2. Likes are counted by rules nobody can bypass, so scores cannot be faked. */
+/** A post is worth 10 points and each like on it 2. Likes are counted by the database, so scores cannot be faked. */
 fun scoreOf(posts: Int, likes: Long): Long = posts * 10L + likes * 2L
 
 /** The level for [score], and the next one up (null at the top). */
@@ -23,8 +21,8 @@ fun levelFor(score: Long): Pair<Level, Level?> {
 }
 
 /** Whole days since the account was created, which is the day of the first login. */
-fun ageDays(user: FirebaseUser): Long {
-    val created = user.metadata?.creationTimestamp ?: return 0
+fun ageDays(user: User): Long {
+    val created = user.createdAt.takeIf { it > 0 } ?: return 0
     return ((System.currentTimeMillis() - created) / DAY).coerceAtLeast(0)
 }
 

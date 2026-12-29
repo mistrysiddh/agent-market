@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
 
 private const val NAME_LIMIT = 50
@@ -97,7 +96,7 @@ private fun MenuRow(label: String, detail: String? = null, onClick: () -> Unit) 
 }
 
 @Composable
-private fun MenuPage(user: FirebaseUser, open: (String) -> Unit) {
+private fun MenuPage(user: User, open: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
@@ -124,7 +123,7 @@ private fun MenuPage(user: FirebaseUser, open: (String) -> Unit) {
         val score = scoreOf(mine.size, likes)
         val (level, next) = levelFor(score)
         val days = ageDays(user)
-        val since = user.metadata?.creationTimestamp?.let {
+        val since = user.createdAt.takeIf { it > 0 }?.let {
             android.text.format.DateUtils.formatDateTime(context, it, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_YEAR)
         }
         Text(
@@ -198,7 +197,7 @@ private fun PostRow(label: String, skill: Skill, onOpen: () -> Unit, action: Str
 private fun Section.label() = noun.replaceFirstChar { it.uppercase() }
 
 @Composable
-private fun MinePage(user: FirebaseUser, back: () -> Unit) {
+private fun MinePage(user: User, back: () -> Unit) {
     val activity = LocalActivity.current
     val mine = liveMine(user.uid)
     var openPost by rememberSaveable { mutableStateOf<String?>(null) }
@@ -228,7 +227,7 @@ private fun MinePage(user: FirebaseUser, back: () -> Unit) {
 }
 
 @Composable
-private fun SavedPage(user: FirebaseUser, back: () -> Unit) {
+private fun SavedPage(user: User, back: () -> Unit) {
     val activity = LocalActivity.current
     val saved = liveSaved(user.uid).items.orEmpty()
     var open by rememberSaveable { mutableStateOf<String?>(null) }
@@ -245,7 +244,7 @@ private fun SavedPage(user: FirebaseUser, back: () -> Unit) {
 }
 
 @Composable
-private fun RepliesPage(user: FirebaseUser, back: () -> Unit) {
+private fun RepliesPage(user: User, back: () -> Unit) {
     val mine = liveMine(user.uid)
     val insight = insight(mine, user.uid).value
 
@@ -268,7 +267,7 @@ private fun RepliesPage(user: FirebaseUser, back: () -> Unit) {
 }
 
 @Composable
-private fun ProfilePage(user: FirebaseUser, back: () -> Unit) {
+private fun ProfilePage(user: User, back: () -> Unit) {
     val activity = LocalActivity.current
     val profile = liveProfile(user.uid)
     var name by rememberSaveable { mutableStateOf<String?>(null) }
@@ -308,16 +307,17 @@ private fun ProfilePage(user: FirebaseUser, back: () -> Unit) {
 }
 
 @Composable
-private fun LinkedPage(user: FirebaseUser, back: () -> Unit) {
+private fun LinkedPage(user: User, back: () -> Unit) {
     val activity = LocalActivity.current
-    val scope = rememberCoroutineScope()
-    val linked = user.providerData.map { it.providerId }.filter { it != "firebase" }
-    val canUnlink = linked.size > 1
+    val providers = buildList {
+        add("github" to "GitHub")
+        if (SupabaseConfig.GOOGLE) add("google" to "Google")
+    }
 
     Header("Linked accounts", back)
-    Text("Linked accounts open the same profile, posts and saved items.")
-    listOf("google.com" to "Google", "github.com" to "GitHub").forEach { (id, label) ->
-        val on = id in linked
+    Text("Logins that use the same email open the same profile, posts and saved items. To add one, sign in with it once.")
+    providers.forEach { (id, label) ->
+        val on = user.hasProvider(id)
         Row(
             Modifier.fillMaxWidth().pixelBox(MaterialTheme.colorScheme.surface).padding(start = 20.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -326,17 +326,8 @@ private fun LinkedPage(user: FirebaseUser, back: () -> Unit) {
                 Text(label, style = MaterialTheme.typography.titleMedium)
                 Text(if (on) "Linked" else "Not linked", style = MaterialTheme.typography.labelMedium)
             }
-            when {
-                !on -> TextButton(
-                    onClick = {
-                        activity?.let {
-                            if (id == "github.com") linkGitHub(it, user) else scope.launch { signInWithGoogle(it, linkTo = user) }
-                        }
-                    },
-                    shape = MaterialTheme.shapes.small,
-                ) { Text("Link") }
-                canUnlink -> TextButton(onClick = { unlinkProvider(user, id, activity) }, shape = MaterialTheme.shapes.small) { Text("Unlink") }
-                else -> Text("Only login", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelMedium)
+            if (!on) {
+                TextButton(onClick = { activity?.let { Session.signIn(it, id) } }, shape = MaterialTheme.shapes.small) { Text("Link") }
             }
         }
     }

@@ -1,0 +1,1 @@
+Rebuilt without Firebase or Google libraries: data now lives on Supabase and login is GitHub. Live lists, server-side leaderboard, owner rules in the database.
