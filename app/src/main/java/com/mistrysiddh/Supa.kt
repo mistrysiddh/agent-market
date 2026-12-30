@@ -193,7 +193,8 @@ object Session {
                 save(JSONObject(http("POST", "/auth/v1/token?grant_type=refresh_token", body, null, null)))
             } catch (error: ApiError) {
                 // The refresh token is no longer good, so the person has to sign in again.
-                if (error.status in 400..499) clear()
+                // Other errors, such as 429 (too many requests), are temporary.
+                if (error.status in listOf(400, 401, 403)) clear()
                 return@withLock null
             } catch (_: Exception) {
                 // No connection. Keep the old token and try again on the next call.

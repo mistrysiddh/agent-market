@@ -38,6 +38,7 @@ import androidx.compose.ui.window.Dialog
 fun SkillsPage(section: Section, skills: Live<Skill>, query: String, onOpen: (Skill) -> Unit) {
     var sort by rememberSaveable { mutableStateOf(0) }
     val user = currentUser()
+    val myLikes = liveMyLikes(user?.uid).items.orEmpty().toSet()
     val wanted = query.trim()
     val now = System.currentTimeMillis()
     // The list arrives newest first. The sorts are stable, so ties stay newest first.
@@ -86,13 +87,13 @@ fun SkillsPage(section: Section, skills: Live<Skill>, query: String, onOpen: (Sk
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(shown, key = { it.id }) { skill -> SkillCard(section, skill) { onOpen(skill) } }
+        items(shown, key = { it.id }) { skill -> SkillCard(section, skill, skill.id in myLikes) { onOpen(skill) } }
     }
     }
 }
 
 @Composable
-private fun SkillCard(section: Section, skill: Skill, onOpen: () -> Unit) {
+private fun SkillCard(section: Section, skill: Skill, liked: Boolean, onOpen: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -109,28 +110,30 @@ private fun SkillCard(section: Section, skill: Skill, onOpen: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(byLine(skill), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium)
-        Reactions(section, skill, liveComments(section, skill.id).items.orEmpty().size, onComments = onOpen)
+        Reactions(section, skill, skill.likeCount, liked, skill.commentCount, onComments = onOpen)
     }
 }
 
 @Composable
-private fun Reactions(section: Section, skill: Skill, commentCount: Int, onComments: () -> Unit) {
+private fun Reactions(section: Section, skill: Skill, likeCount: Long, liked: Boolean, commentCount: Long, onComments: () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     val user = currentUser()
     val activity = LocalActivity.current
-    val likes = liveLikes(section, skill.id).items.orEmpty()
-    val liked = user != null && user.uid in likes
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(
             // Liking needs an account. A signed-out tap leads to the popup, which has the sign-in buttons.
             onClick = {
-                if (user == null) onComments() else setLike(section, skill.id, user, !liked, activity)
+                when {
+                    user == null -> onComments()
+                    !liked && skill.authorId == user.uid -> Session.say("You can't like your own post")
+                    else -> setLike(section, skill.id, user, !liked, activity)
+                }
             },
             shape = MaterialTheme.shapes.small,
             contentPadding = PaddingValues(end = 16.dp),
         ) {
             PixelIcon(if (liked) PixelIcons.heartFull else PixelIcons.heartEmpty, ink, if (liked) "Unlike" else "Like")
-            Text("${likes.size}", Modifier.padding(start = 8.dp))
+            Text("$likeCount", Modifier.padding(start = 8.dp))
         }
         TextButton(onClick = onComments, shape = MaterialTheme.shapes.small) {
             PixelIcon(PixelIcons.comment, ink, "Comments")
@@ -166,7 +169,14 @@ fun SkillPopup(section: Section, skill: Skill, onClose: () -> Unit) {
             Text(skill.description, style = MaterialTheme.typography.bodyLarge)
             Text(byLine(skill), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Reactions(section, skill, comments.items.orEmpty().size, onComments = {})
+                val likes = liveLikes(section, skill.id).items
+                Reactions(
+                    section, skill,
+                    likeCount = likes?.size?.toLong() ?: skill.likeCount,
+                    liked = user != null && user.uid in likes.orEmpty(),
+                    commentCount = comments.items?.size?.toLong() ?: skill.commentCount,
+                    onComments = {},
+                )
                 if (user != null) SaveButton(section, skill, user, activity)
                 if (user != null && !user.isOwner() && skill.authorId != user.uid) ReportButton(section, skill, user, activity)
             }

@@ -1,4 +1,5 @@
--- Skills.md database for Supabase (Postgres). Paste into the SQL editor and run once.
+-- Skills.md database for Supabase (Postgres). Paste into the SQL editor and run.
+-- Safe to run again on an existing project after an update.
 -- Row level security is what protects the data: the app only holds the public key.
 
 create extension if not exists pgcrypto;
@@ -47,6 +48,8 @@ create table if not exists public.posts (
 create index if not exists posts_section_created on public.posts (section, created_at desc);
 create index if not exists posts_author on public.posts (author_id);
 
+alter table public.posts add column if not exists comment_count integer not null default 0;
+
 create table if not exists public.likes (
   post_id uuid not null references public.posts (id) on delete cascade,
   user_id uuid not null default auth.uid(),
@@ -79,6 +82,23 @@ create table if not exists public.comments (
   created_at timestamptz not null default now()
 );
 create index if not exists comments_post on public.comments (post_id, created_at);
+
+-- Comment counter, so the lists need no extra request per post.
+create or replace function public.count_comment() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.posts set comment_count = comment_count + 1 where id = new.post_id;
+    return new;
+  else
+    update public.posts set comment_count = greatest(comment_count - 1, 0) where id = old.post_id;
+    return old;
+  end if;
+end $$;
+drop trigger if exists comments_count on public.comments;
+create trigger comments_count after insert or delete on public.comments
+  for each row execute function public.count_comment();
+update public.posts p set comment_count = (select count(*) from public.comments c where c.post_id = p.id);
 
 -- ---- Private to each user: profile and saved items
 create table if not exists public.profiles (
@@ -117,6 +137,55 @@ create table if not exists public.announcement (
 );
 insert into public.announcement (id) values (1) on conflict do nothing;
 
+-- ---- The server, not the app, decides the date and the author name. It also limits how fast one person can write.
+create or replace function public.stamp_new_row() returns trigger
+language plpgsql security definer set search_path = public, auth as $$
+declare
+  meta jsonb;
+  chosen text;
+  handle text;
+begin
+  -- Rows added by hand in the SQL editor have no signed-in user and are left alone.
+  if auth.uid() is null then return new; end if;
+  new.author_id := auth.uid();
+  new.created_at := now();
+
+  -- One at a time per user, so parallel requests cannot slip past the limit.
+  perform pg_advisory_xact_lock(hashtext(auth.uid()::text));
+  if not public.is_owner() then
+    if tg_table_name = 'posts' and (select count(*) from public.posts
+        where author_id = auth.uid() and created_at > now() - interval '1 day') >= 10 then
+      raise exception 'You can publish 10 posts a day. Try again later.';
+    end if;
+    if tg_table_name = 'comments' and (select count(*) from public.comments
+        where author_id = auth.uid() and created_at > now() - interval '1 hour') >= 30 then
+      raise exception 'Too many comments. Try again later.';
+    end if;
+  end if;
+
+  select raw_user_meta_data into meta from auth.users where id = auth.uid();
+  handle := coalesce(nullif(meta->>'user_name', ''), nullif(meta->>'preferred_username', ''), 'User');
+  chosen := coalesce(
+    (select nullif(trim(name), '') from public.profiles where user_id = auth.uid()),
+    nullif(meta->>'full_name', ''), nullif(meta->>'name', ''), handle);
+  -- Nobody else may use the owner's name.
+  if not public.is_owner() and exists (
+      select 1 from public.owner o join auth.users u on u.id = o.id
+      left join public.profiles p on p.user_id = o.id
+      where lower(trim(chosen)) in (lower(p.name), lower(u.raw_user_meta_data->>'full_name'),
+        lower(u.raw_user_meta_data->>'name'), lower(u.raw_user_meta_data->>'user_name'))) then
+    chosen := handle;
+  end if;
+  new.author_name := left(chosen, 100);
+  return new;
+end $$;
+drop trigger if exists posts_stamp on public.posts;
+create trigger posts_stamp before insert on public.posts
+  for each row execute function public.stamp_new_row();
+drop trigger if exists comments_stamp on public.comments;
+create trigger comments_stamp before insert on public.comments
+  for each row execute function public.stamp_new_row();
+
 -- ---- Row level security
 alter table public.owner enable row level security;
 alter table public.blocked enable row level security;
@@ -152,7 +221,7 @@ create policy posts_read on public.posts for select
 create policy posts_insert on public.posts for insert to authenticated
   with check (
     author_id = auth.uid() and not public.is_blocked(auth.uid())
-    and like_count = 0 and not pinned and not featured and not hidden and not edited
+    and like_count = 0 and comment_count = 0 and not pinned and not featured and not hidden and not edited
   );
 create policy posts_delete on public.posts for delete to authenticated
   using (author_id = auth.uid() or public.is_owner());
@@ -163,7 +232,10 @@ drop policy if exists likes_insert on public.likes;
 drop policy if exists likes_delete on public.likes;
 create policy likes_read on public.likes for select using (true);
 create policy likes_insert on public.likes for insert to authenticated
-  with check (user_id = auth.uid() and not public.is_blocked(auth.uid()));
+  with check (
+    user_id = auth.uid() and not public.is_blocked(auth.uid())
+    and not exists (select 1 from public.posts p where p.id = post_id and p.author_id = auth.uid())
+  );
 create policy likes_delete on public.likes for delete to authenticated using (user_id = auth.uid());
 
 drop policy if exists comments_read on public.comments;
@@ -240,6 +312,10 @@ begin
   if uid is null then raise exception 'Not signed in' using errcode = '42501'; end if;
   if exists (select 1 from public.owner where id = uid) then
     raise exception 'The owner account cannot be deleted from the app';
+  end if;
+  -- Otherwise a blocked person could delete the account and sign in again as a new one.
+  if public.is_blocked(uid) then
+    raise exception 'A blocked account cannot be deleted from the app. Contact the owner.';
   end if;
   delete from public.posts where author_id = uid;
   delete from public.saved where user_id = uid;

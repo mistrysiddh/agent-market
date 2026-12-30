@@ -99,7 +99,9 @@ Built and tested with JDK 25, Android Gradle Plugin 9.5, compileSdk 37 and minSd
 ## Notes and limits
 
 - **Login:** GitHub only for now. Google sign-in needs Google's libraries, which F-Droid does not accept.
-- **Live updates** arrive by polling every few seconds while the app is open, not by a push connection.
+- **Live updates** arrive by polling while the app is open (every minute for lists, every few seconds for an open post), not by a push connection.
+- **Posting limits:** 10 posts a day and 30 comments an hour per person.
+- **App updates:** direct APK installs show a notice when GitHub has a newer release. F-Droid installs update through F-Droid.
 - **Export** shares all posts as one JSON text through Android's share sheet, which suits a few thousand posts.
 - Announcement end times use the owner's phone clock.
 - The data is stored on Supabase's servers, so the app needs an internet connection.

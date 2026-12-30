@@ -105,6 +105,7 @@ fun HomeScreen() {
                     .pixelBox(MaterialTheme.colorScheme.surface),
             )
             AnnouncementBanner()
+            UpdateBanner()
             }
         },
         bottomBar = {

@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
         Prefs.load(this)
         Session.load(this)
         Config.start()
+        Updates.check(applicationContext)
         // The browser returns here after a login. On a cold start the address is in this intent.
         if (savedInstanceState == null) Session.handleCallback(intent?.data)
         setContent {

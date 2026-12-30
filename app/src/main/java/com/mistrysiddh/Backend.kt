@@ -32,6 +32,7 @@ data class Skill(
     val featured: Boolean = false,
     val hidden: Boolean = false,
     val edited: Boolean = false,
+    val commentCount: Long = 0,
 )
 
 data class Comment(val id: String, val author: String, val text: String)
@@ -39,11 +40,15 @@ data class Comment(val id: String, val author: String, val text: String)
 /** What a query has returned so far. [items] is null until the first answer. */
 data class Live<T>(val items: List<T>? = null, val error: String? = null)
 
-private const val POLL_MILLIS = 6_000L
+/** How often lists are fetched again. Writes and reopening the app refresh at once. */
+private const val POLL_MILLIS = 60_000L
+
+/** Faster, for the likes and comments of the one post that is open. */
+private const val OPEN_POST_MILLIS = 6_000L
 
 /** Runs [fetch] now, again when something is written, and every few seconds while the app is open. */
 @Composable
-internal fun <T> live(key: Any, fetch: suspend () -> List<T>): Live<T> {
+internal fun <T> live(key: Any, every: Long = POLL_MILLIS, fetch: suspend () -> List<T>): Live<T> {
     var state by remember(key) { mutableStateOf(Live<T>()) }
     val version = Poll.version
     LaunchedEffect(key, version) {
@@ -55,7 +60,7 @@ internal fun <T> live(key: Any, fetch: suspend () -> List<T>): Live<T> {
                     Live(state.items, error.message ?: "No connection")
                 }
             }
-            delay(POLL_MILLIS)
+            delay(every)
         }
     }
     return state
@@ -73,6 +78,7 @@ private fun JSONObject.toSkill() = Skill(
     optBoolean("featured"),
     optBoolean("hidden"),
     optBoolean("edited"),
+    optLong("comment_count"),
 )
 
 private fun sectionOf(path: String?) = Section.entries.firstOrNull { it.path == path } ?: Section.Skills
@@ -86,10 +92,16 @@ fun liveSkills(section: Section): Live<Skill> =
 /** The ids of the users who liked a skill. */
 @Composable
 fun liveLikes(section: Section, skillId: String): Live<String> =
-    live("likes/$skillId") { rows("likes?post_id=eq.$skillId&select=user_id").map { it.getString("user_id") } }
+    live("likes/$skillId", OPEN_POST_MILLIS) { rows("likes?post_id=eq.$skillId&select=user_id").map { it.getString("user_id") } }
+
+/** The ids of the posts this user liked, in one request for the whole list. */
+@Composable
+fun liveMyLikes(uid: String?): Live<String> = live("myLikes/$uid") {
+    if (uid == null) emptyList() else rows("likes?user_id=eq.$uid&select=post_id").map { it.getString("post_id") }
+}
 
 @Composable
-fun liveComments(section: Section, skillId: String): Live<Comment> = live("comments/$skillId") {
+fun liveComments(section: Section, skillId: String): Live<Comment> = live("comments/$skillId", OPEN_POST_MILLIS) {
     rows("comments?post_id=eq.$skillId&order=created_at.asc&select=id,author_name,text")
         .map { Comment(it.getString("id"), it.optString("author_name"), it.optString("text")) }
 }
