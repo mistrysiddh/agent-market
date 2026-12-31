@@ -96,7 +96,7 @@ fun SkillsPage(section: Section, skills: Live<Skill>, query: String, onOpen: (Sk
     }
     LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(shown, key = { it.id }) { skill -> SkillCard(section, skill, skill.id in myLikes) { onOpen(skill) } }

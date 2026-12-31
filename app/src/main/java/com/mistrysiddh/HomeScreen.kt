@@ -1,6 +1,9 @@
 package com.mistrysiddh
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.HorizontalDivider
@@ -27,12 +31,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private class Tab(val label: String, val icon: List<String>)
+
+private const val COMMUNITY_GROUP = "https://chat.whatsapp.com/FzZoHMtLaZQDAG26UIka2W"
+
+/** A square pixel button that opens the community's WhatsApp group in WhatsApp, or in the browser without it. */
+@Composable
+private fun CommunityButton() {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(56.dp)
+            .pixelBox(colors.primary, pixel = 3.dp)
+            .clickable(onClickLabel = "Join the WhatsApp group", role = Role.Button) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(COMMUNITY_GROUP))) }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        PixelIcon(PixelIcons.group, colors.onPrimary, "Join the WhatsApp group", size = 28.dp)
+    }
+}
 
 private val tabs = listOf(
     Tab("Skills.md", PixelIcons.document),
@@ -114,6 +139,8 @@ fun HomeScreen() {
                 BoxBar(selected) { selected = it; openId = null }
             }
         },
+        // Not on Add, where it would sit over the Publish button.
+        floatingActionButton = { if (selected != 2 && selected != 4) CommunityButton() },
     ) { padding ->
         // imePadding keeps the comment box above the keyboard.
         Box(

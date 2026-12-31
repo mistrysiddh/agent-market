@@ -15,7 +15,7 @@ Pick one. Routes 2 and 3 update the app for you.
 
 **1. Direct APK.** Get the latest from the **[Releases page](https://github.com/mistrysiddh/agent-market/releases/latest)**.
 
-1. Download `Skills.md-v1.4.0.apk` on your Android phone (Android 7.0 or newer).
+1. Download `Skills.md-v1.4.1.apk` on your Android phone (Android 7.0 or newer).
 2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
 3. Tap **Install**, then open **Skills.md** and sign in with GitHub.
 

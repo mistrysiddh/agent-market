@@ -23,6 +23,10 @@ data class Change(val version: String, val date: String, val notes: List<String>
 
 val Changelog = listOf(
     Change(
+        "1.4.1", "2026-12-31",
+        listOf("Join the community: a WhatsApp group button on the Skills.md, Prompts and MCP Server lists."),
+    ),
+    Change(
         "1.4.0", "2026-12-31",
         listOf(
             "What's new catalog in About, and a note the first time you open an updated app.",
