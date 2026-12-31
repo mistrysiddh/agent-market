@@ -75,8 +75,29 @@ object Prefs {
     var dismissedAnnouncement by mutableStateOf(0L)
         private set
 
+    /** The weekly update check. On by default. */
+    var weekly by mutableStateOf(true)
+        private set
+
+    /** The last version whose "What's new" the person has seen. */
+    var seenVersion by mutableStateOf("")
+        private set
+
+    fun setWeekly(context: Context, value: Boolean) {
+        weekly = value
+        context.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putBoolean("weekly", value).apply()
+        Updates.scheduleWeekly(context)
+    }
+
+    fun markSeen(context: Context, version: String) {
+        seenVersion = version
+        context.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putString("seenVersion", version).apply()
+    }
+
     fun load(context: Context) {
         val prefs = context.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+        weekly = prefs.getBoolean("weekly", true)
+        seenVersion = prefs.getString("seenVersion", "").orEmpty()
         dark = prefs.getBoolean("dark", false)
         dismissedAnnouncement = prefs.getLong("dismissedAnnouncement", 0L)
     }

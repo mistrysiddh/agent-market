@@ -35,6 +35,7 @@ fun ColumnScope.AboutPage(back: () -> Unit) {
     Text("Version $version", Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelLarge)
     Text("A community app for sharing what makes AI agents useful: skill files, prompts and MCP servers.", style = MaterialTheme.typography.bodyLarge)
 
+    UpdateSettings()
     Block(
         "What you can share",
         "Skills.md: instruction files that teach an agent a task.\n" +
@@ -57,9 +58,11 @@ fun ColumnScope.AboutPage(back: () -> Unit) {
         "Your data",
         "Posts, likes, comments and your display name are public. " +
             "Your profile bio and saved items are private to you. " +
-            "You sign in with Google or GitHub, and the app never sees your password. " +
+            "You sign in with GitHub, and the app never sees your password. " +
             "Delete account in the Account menu removes your posts, saved items and profile.",
     )
+    Text("What's new", style = MaterialTheme.typography.titleLarge)
+    ChangelogList()
     Block("Made by", "Mistry Siddh, for the AI Agent Community.")
 }
 

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 class MainActivity : ComponentActivity() {
+    // The answer is not needed: the weekly check simply stays quiet when notifications are refused.
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -43,6 +47,8 @@ class MainActivity : ComponentActivity() {
         Session.load(this)
         Config.start()
         Updates.check(applicationContext)
+        Updates.scheduleWeekly(applicationContext)
+        if (savedInstanceState == null) Updates.askNotifications(this, askNotifications)
         // The browser returns here after a login. On a cold start the address is in this intent.
         if (savedInstanceState == null) Session.handleCallback(intent?.data)
         setContent {
@@ -58,6 +64,7 @@ class MainActivity : ComponentActivity() {
                     var loaded by rememberSaveable { mutableStateOf(false) }
                     if (loaded) {
                         HomeScreen()
+                        WhatsNewDialog()
                     } else {
                         Box(contentAlignment = Alignment.Center) {
                             Preloader(color = MaterialTheme.colorScheme.primary) { loaded = true }

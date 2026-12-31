@@ -9,25 +9,33 @@
 
 Black-and-white, pixel-art look (Pixelify Sans). Built with Kotlin, Jetpack Compose and [Supabase](https://supabase.com) (open source). No Google or Firebase libraries.
 
-## Download
+## Download and updates
 
-**Option 1: direct APK.** Get the latest from the **[Releases page](https://github.com/mistrysiddh/agent-market/releases/latest)**.
+Pick one. Routes 2 and 3 update the app for you.
 
-1. Download `Skills.md-v1.3.0.apk` on your Android phone (Android 7.0 or newer).
+**1. Direct APK.** Get the latest from the **[Releases page](https://github.com/mistrysiddh/agent-market/releases/latest)**.
+
+1. Download `Skills.md-v1.4.0.apk` on your Android phone (Android 7.0 or newer).
 2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
 3. Tap **Install**, then open **Skills.md** and sign in with GitHub.
 
-**Option 2: F-Droid, with automatic updates.** Add this repository in the F-Droid app
+Updates for a direct install: the app looks for a new version when it opens and once a week (a notification tells you), and the banner's **Install** button downloads the file, checks its SHA-256 against the release checksum and hands it to Android's installer. You can also tap **Check now** in Account, About. The weekly check can be switched off there.
+
+**2. F-Droid repository, with automatic updates.** Add this repository in the F-Droid app
 (Settings, Repositories, **+**), or open the link on your phone:
 
 ```
 https://mistrysiddh.github.io/agent-market/repo?fingerprint=E77DBACE4B997B25540B84D084C835C195EFBDCE6C361F13F416D1A9CFF9FFA4
 ```
 
-Then search for **Skills.md** and install. F-Droid will offer updates when a new version is published.
-The app is also submitted to the main F-Droid catalogue; until it is accepted, use this repository.
+Then search for **Skills.md** and install. F-Droid shows an update and a notification when a new version is published.
+The app is not in the main F-Droid catalogue yet; until it is, use this repository.
 
-Each release lists a SHA-256 checksum so you can check the file wasn't changed.
+**3. Obtainium, straight from GitHub releases.** Install [Obtainium](https://obtainium.imranr.dev/), then open
+[this link](obtainium://add/https://github.com/mistrysiddh/agent-market) on your phone, or paste
+`https://github.com/mistrysiddh/agent-market` into Obtainium's **Add app**. It watches the releases, notifies you of new versions and installs them.
+
+Each release lists a SHA-256 checksum (`Skills.md-vX.Y.Z.apk.sha256`) so you can check the file wasn't changed.
 
 ## Features
 

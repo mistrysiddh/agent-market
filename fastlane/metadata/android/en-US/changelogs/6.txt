@@ -1,0 +1,1 @@
+Install updates from inside the app, weekly update check, What's new catalog and Check now button.
