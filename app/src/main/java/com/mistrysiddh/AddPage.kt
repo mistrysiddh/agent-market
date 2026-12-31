@@ -35,6 +35,7 @@ fun AddPage() {
     val section = Section.entries[sectionIndex]
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
+    var tagsText by rememberSaveable { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
 
     Column(
@@ -77,11 +78,23 @@ fun AddPage() {
             colors = noOutline(),
             modifier = Modifier.fillMaxWidth().pixelBox(colors.surface),
         )
+        OutlinedTextField(
+            value = tagsText,
+            onValueChange = { tagsText = it.take(60) },
+            placeholder = { Text("Tags, like: coding, security (up to $MAX_TAGS)") },
+            singleLine = true,
+            colors = noOutline(),
+            modifier = Modifier.fillMaxWidth().pixelBox(colors.surface),
+        )
+        parseTags(tagsText).let { tags ->
+            if (tags.isNotEmpty()) TagLine(tags)
+        }
         Button(
             onClick = {
-                addSkill(section, user, title.trim(), description.trim(), activity) {
+                addSkill(section, user, title.trim(), description.trim(), parseTags(tagsText), activity) {
                     title = ""
                     description = ""
+                    tagsText = ""
                 }
             },
             enabled = title.isNotBlank() && description.isNotBlank(),

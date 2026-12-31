@@ -37,13 +37,24 @@ import androidx.compose.ui.window.Dialog
 @Composable
 fun SkillsPage(section: Section, skills: Live<Skill>, query: String, onOpen: (Skill) -> Unit) {
     var sort by rememberSaveable { mutableStateOf(0) }
+    var tag by rememberSaveable { mutableStateOf("") }
     val user = currentUser()
     val myLikes = liveMyLikes(user?.uid).items.orEmpty().toSet()
     val wanted = query.trim()
     val now = System.currentTimeMillis()
+    // The tags people use most, as filter chips. A chosen tag that is no longer in this list is ignored.
+    val topTags = skills.items.orEmpty().filter { !it.hidden }.flatMap { it.tags }
+        .groupingBy { it }.eachCount().entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .take(12).map { it.key }
+    val activeTag = tag.takeIf { it in topTags }
     // The list arrives newest first. The sorts are stable, so ties stay newest first.
     val shown = skills.items.orEmpty()
-        .filter { it.title.contains(wanted, true) || it.description.contains(wanted, true) }
+        .filter {
+            it.title.contains(wanted, true) || it.description.contains(wanted, true) ||
+                it.tags.any { t -> t.contains(wanted.removePrefix("#"), true) }
+        }
+        .filter { activeTag == null || activeTag in it.tags }
         // Hidden posts stay visible to the owner and to their own author.
         .filter { !it.hidden || user.isOwner() || it.authorId == user?.uid }
         .let { list ->
@@ -78,6 +89,7 @@ fun SkillsPage(section: Section, skills: Live<Skill>, query: String, onOpen: (Sk
             )
         }
     }
+    TagFilter(topTags, activeTag) { tag = it.orEmpty() }
     StaffPicks(shown.filter { it.featured }, onOpen)
     if (message != null) {
         Text(message, Modifier.padding(24.dp))
@@ -110,6 +122,7 @@ private fun SkillCard(section: Section, skill: Skill, liked: Boolean, onOpen: ()
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(byLine(skill), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium)
+        TagLine(skill.tags, Modifier.padding(top = 4.dp))
         Reactions(section, skill, skill.likeCount, liked, skill.commentCount, onComments = onOpen)
     }
 }
@@ -168,6 +181,8 @@ fun SkillPopup(section: Section, skill: Skill, onClose: () -> Unit) {
             }
             Text(skill.description, style = MaterialTheme.typography.bodyLarge)
             Text(byLine(skill), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium)
+            TagLine(skill.tags, Modifier.padding(top = 4.dp))
+            CopyShareButtons(skill)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val likes = liveLikes(section, skill.id).items
                 Reactions(

@@ -50,6 +50,12 @@ create index if not exists posts_author on public.posts (author_id);
 
 alter table public.posts add column if not exists comment_count integer not null default 0;
 
+-- Tags: up to 5 short words per post. The stamp trigger below cleans them before they are stored.
+alter table public.posts add column if not exists tags text[] not null default '{}';
+alter table public.posts drop constraint if exists posts_tags_check;
+alter table public.posts add constraint posts_tags_check check (cardinality(tags) <= 5);
+create index if not exists posts_tags on public.posts using gin (tags);
+
 create table if not exists public.likes (
   post_id uuid not null references public.posts (id) on delete cascade,
   user_id uuid not null default auth.uid(),
@@ -149,6 +155,22 @@ begin
   if auth.uid() is null then return new; end if;
   new.author_id := auth.uid();
   new.created_at := now();
+
+  -- Tags: lowercase letters, digits and dashes, up to 20 characters each, no repeats, at most 5, in the order given.
+  if tg_table_name = 'posts' then
+    new.tags := coalesce((
+      select array_agg(t order by first_at) from (
+        select t, min(o) as first_at from (
+          select left(regexp_replace(lower(x), '[^a-z0-9-]', '', 'g'), 20) as t, o
+          from unnest(new.tags) with ordinality as u(x, o)
+        ) cleaned
+        where t <> ''
+        group by t
+        order by min(o)
+        limit 5
+      ) kept
+    ), '{}');
+  end if;
 
   -- One at a time per user, so parallel requests cannot slip past the limit.
   perform pg_advisory_xact_lock(hashtext(auth.uid()::text));

@@ -33,6 +33,7 @@ data class Skill(
     val hidden: Boolean = false,
     val edited: Boolean = false,
     val commentCount: Long = 0,
+    val tags: List<String> = emptyList(),
 )
 
 data class Comment(val id: String, val author: String, val text: String)
@@ -79,6 +80,8 @@ private fun JSONObject.toSkill() = Skill(
     optBoolean("hidden"),
     optBoolean("edited"),
     optLong("comment_count"),
+    // A database without the tags column sends none, which is fine.
+    optJSONArray("tags")?.let { list -> (0 until list.length()).map { list.optString(it) }.filter { it.isNotBlank() } }.orEmpty(),
 )
 
 private fun sectionOf(path: String?) = Section.entries.firstOrNull { it.path == path } ?: Section.Skills
@@ -142,13 +145,18 @@ fun addComment(section: Section, skillId: String, user: User, text: String, acti
     api("POST", "/rest/v1/comments", body.toString())
 }
 
-fun addSkill(section: Section, user: User, title: String, description: String, activity: Activity?, onDone: () -> Unit) =
+fun addSkill(
+    section: Section, user: User, title: String, description: String, tags: List<String>,
+    activity: Activity?, onDone: () -> Unit,
+) =
     write(activity, done = {
         Session.say("${section.noun.replaceFirstChar { it.uppercase() }} published")
         onDone()
     }) {
         val body = JSONObject().put("section", section.path).put("author_name", authorName(user))
             .put("title", title).put("description", description)
+        // Only sent when there are tags, so a post without tags works on a database that has no tags column yet.
+        if (tags.isNotEmpty()) body.put("tags", org.json.JSONArray(tags))
         api("POST", "/rest/v1/posts", body.toString())
     }
 
