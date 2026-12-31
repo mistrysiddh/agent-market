@@ -17,7 +17,7 @@ Pick one. Routes 2 and 3 update the app for you.
 
 1. Download `Skills.md-v1.4.1.apk` on your Android phone (Android 7.0 or newer).
 2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
-3. Tap **Install**, then open **Skills.md** and sign in with GitHub.
+3. Tap **Install**, then open **Skills.md** and sign in with GitHub or Google.
 
 Updates for a direct install: the app looks for a new version when it opens and once a week (a notification tells you), and the banner's **Install** button downloads the file, checks its SHA-256 against the release checksum and hands it to Android's installer. You can also tap **Check now** in Account, About. The weekly check can be switched off there.
 
@@ -45,7 +45,7 @@ Each release lists a SHA-256 checksum (`Skills.md-vX.Y.Z.apk.sha256`) so you can
 - Sort by **New**, **Top** or **Trending** (likes spread over the post's age)
 
 **Accounts**
-- Sign in with **GitHub** (the browser opens GitHub, then returns to the app)
+- Sign in with **GitHub** or **Google** (the browser opens the login page, then returns to the app)
 - My posts, Saved, Replies, Edit profile (name and bio), Stats, Linked accounts
 - Light and dark mode, sign out, delete account (removes your posts and sign-in from the server)
 - An About page, open to signed-out users too
@@ -106,7 +106,7 @@ Built and tested with JDK 25, Android Gradle Plugin 9.5, compileSdk 37 and minSd
 
 ## Notes and limits
 
-- **Login:** GitHub only for now. Google sign-in needs Google's libraries, which F-Droid does not accept.
+- **Login:** GitHub or Google, both through the browser (no Google libraries, so F-Droid accepts it). The same email on both is one account.
 - **Live updates** arrive by polling while the app is open (every minute for lists, every few seconds for an open post), not by a push connection.
 - **Posting limits:** 10 posts a day and 30 comments an hour per person.
 - **App updates:** direct APK installs show a notice when GitHub has a newer release. F-Droid installs update through F-Droid.

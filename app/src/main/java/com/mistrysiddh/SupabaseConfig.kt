@@ -12,5 +12,5 @@ object SupabaseConfig {
     const val REDIRECT = "com.mistrysiddh://login-callback"
 
     /** Show the Google button only once Google is switched on in Supabase. */
-    const val GOOGLE = false
+    const val GOOGLE = true
 }
