@@ -13,7 +13,7 @@ Black-and-white, pixel-art look (Pixelify Sans). Built with Kotlin, Jetpack Comp
 
 **Option 1: direct APK.** Get the latest from the **[Releases page](https://github.com/mistrysiddh/agent-market/releases/latest)**.
 
-1. Download `Skills.md-v1.1.0.apk` on your Android phone (Android 7.0 or newer).
+1. Download `Skills.md-v1.2.0.apk` on your Android phone (Android 7.0 or newer).
 2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
 3. Tap **Install**, then open **Skills.md** and sign in with GitHub.
 
